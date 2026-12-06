@@ -290,9 +290,11 @@ public static class AddObservabilityExtensions
                 exporterOptions.Protocol = protocol;
                 exporterOptions.TimeoutMilliseconds = exportTimeoutMs;
 
-                // In Lambda: batch is safe — exports go to localhost (~1ms), collector handles flush
-                // In local dev: simple keeps logs synchronous for immediate visibility
-                processorOptions.ExportProcessorType = isLambda
+                // Batch everywhere except local development. Simple exports each record synchronously
+                // on the logging thread: on Kubernetes that puts a network call inside every log write,
+                // and if the collector is unreachable each write waits for the export timeout.
+                // Local dev keeps Simple so a log line shows up in the dashboard immediately.
+                processorOptions.ExportProcessorType = isLambda || !environment.IsDevelopment()
                     ? ExportProcessorType.Batch
                     : ExportProcessorType.Simple;
             });
